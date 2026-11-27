@@ -204,7 +204,15 @@ export const AdminView = (props: AdminViewProps) => {
                   const newRoles = props.roles.map(role => role.id === r.id ? { ...role, name: e.target.value } : role); 
                   props.setRoles(newRoles);
                 }} className="flex-grow p-1 bg-transparent border-b border-transparent hover:border-[#5c3a21] text-white font-pixeloid-mono outline-none" />
-                <input type="number" value={r.level} readOnly className="w-20 p-1 bg-[#160d08] border border-[#5c3a21] rounded text-center text-white" />
+                <input 
+                  type="number" 
+                  value={r.level} 
+                  onChange={e => {
+                    const newRoles = props.roles.map(role => role.id === r.id ? { ...role, level: parseInt(e.target.value) || 0 } : role);
+                    props.setRoles(newRoles);
+                  }}
+                  className="w-20 p-1 bg-[#160d08] border border-[#5c3a21] rounded text-center text-white outline-none" 
+                />
                 {(props.userRole.id === "owner" || props.userRole.level > r.level) && <button onClick={() => props.handleUpdateRole(r.id, r.name, r.level)} className="text-green-500 hover:text-green-400 p-1.5"><Save size={16}/></button>}
                 {r.id !== "owner" && (props.userRole.id === "owner" || props.userRole.level > r.level) && <button onClick={() => props.handleDeleteRole(r.id)} className="text-red-500 hover:text-red-400 p-1.5"><Trash2 size={16}/></button>}
               </div>
