@@ -24,9 +24,23 @@ export async function POST(req: Request) {
     const cookieStore = await cookies();
     const token = cookieStore.get('tavern_token')?.value;
     const requester = token ? await verifyToken(token) : null;
-    if (!requester || requester.role !== 'owner') return NextResponse.json({ error: "Недостаточно прав" }, { status: 403 });
+    if (!requester) return NextResponse.json({ error: "Неавторизован" }, { status: 401 });
+
+    const rolesRes = await db.execute("SELECT id, level FROM roles");
+    const rolesMap = new Map(rolesRes.rows.map(r => [r.id, Number(r.level)]));
+    const reqLevel = rolesMap.get(requester.role) || 0;
+
+    if (requester.role !== 'owner' && reqLevel < 3) {
+      return NextResponse.json({ error: "Недостаточно прав для создания ролей" }, { status: 403 });
+    }
 
     const { name, level } = await req.json();
+    
+    // Защита: нельзя создать роль выше или равной своей
+    if (requester.role !== 'owner' && level >= reqLevel) {
+      return NextResponse.json({ error: "Нельзя создать роль с уровнем выше или равным вашему" }, { status: 403 });
+    }
+
     const id = "role_" + Date.now().toString();
     await db.execute({ sql: "INSERT INTO roles (id, name, level) VALUES (?, ?, ?)", args: [id, name, level] });
     revalidateTag('roles');
@@ -49,7 +63,15 @@ export async function PUT(req: Request) {
     const reqLevel = rolesMap.get(requester.role) || 0;
     const targetLevel = rolesMap.get(id) || 0;
 
-    if (requester.role !== "owner" && reqLevel <= targetLevel) return NextResponse.json({ error: "Недостаточно прав" }, { status: 403 });
+    // Защита: нельзя редактировать роль выше или равной своей
+    if (requester.role !== "owner" && reqLevel <= targetLevel) {
+      return NextResponse.json({ error: "Недостаточно прав для редактирования этой роли" }, { status: 403 });
+    }
+
+    // Защита: нельзя назначить уровень выше или равный своему
+    if (requester.role !== "owner" && level >= reqLevel) {
+      return NextResponse.json({ error: "Нельзя установить уровень выше или равный вашему" }, { status: 403 });
+    }
 
     await db.execute({ sql: "UPDATE roles SET name = ?, level = ? WHERE id = ?", args: [name, level, id] });
     revalidateTag('roles');
